@@ -38,6 +38,21 @@ codex plugin add shortform@rroundtable-shortform
 
 가편과 시사는 540×960으로 만듭니다. 변경하지 않은 컷은 캐시에서 가져와 다시 인코딩하는 비용을 줄입니다. 시사본을 승인하면 원본에서 1080×1920, 30fps H.264/AAC MP4 한 편을 출력합니다. 업로드는 하지 않습니다. [검토 흐름도](docs/flow.html)는 내려받아 브라우저에서 볼 수 있습니다.
 
+## Premiere Pro에서 마무리하기
+
+> “가편 확정. 프리미어로 넘겨줘.”
+> “이 시사본으로 프리미어 편집본과 최종 MP4 둘 다 줘.”
+
+가편을 확정하면 그 버전을 바로 넘길 수 있습니다. 최종 MP4는 전체 시사 승인 후에만 출력합니다. XML을 만들 때는 승인한 미리보기를 재사용하므로 영상을 다시 인코딩하지 않습니다.
+
+1. 새 Premiere 프로젝트에서 **파일 → 가져오기**로 `timeline.xml`을 열고 **Shortform 9x16** 시퀀스를 엽니다. 원본이 오프라인이면 미디어 연결로 원본을 지정하세요.
+2. 자막이 있다면 `Captions`에서 원하는 SRT 한 개를 가져와 시퀀스 맨 앞에 놓습니다. 한영 병기용은 `ko-en.srt`입니다. 자막 문구와 타이밍은 텍스트 패널에서 수정합니다.
+3. `preview.mp4`를 참고해 컷, 자막 싱크, 화면 구도를 확인합니다. `START-HERE.txt`에는 컷별 모션 값과 자막 스타일, 원음 게인, OpenAI Skydive에 읽어 줄 요청문이 있습니다. 확인 후 Premiere에서 새 프로젝트로 저장하세요.
+
+같은 컴퓨터에서는 원본을 그대로 참조합니다. 다른 편집자에게 넘길 때는 “원본 포함해서 줘”라고 요청하세요. 전체 원본이 Media 폴더에 복사됩니다. XML에는 파일의 절대 경로가 들어가므로 공유 전에 확인하세요.
+
+**호환 범위** · Final Cut Pro 7 XML(xmeml v5), 1080×1920, 원본 고정 프레임 속도, 첫 번째 오디오 스트림의 모노·스테레오 또는 무음입니다. 자막 서식과 원음 게인은 직접 맞춰야 합니다. 가변 프레임, 회전 영상, 모션 효과는 특히 확인하세요. OpenTimelineIO로 타임라인을 검사했습니다. Premiere 앱에서의 실제 가져오기는 아직 검증하지 않았습니다. Skydive는 선택 사항이며 플러그인이 직접 실행하지 않습니다.
+
 ## 영어 자막
 
 - “영어 인터뷰를 영어 그대로 자막으로 넣어줘.”
@@ -75,7 +90,7 @@ codex plugin add shortform@rroundtable-shortform
 ## 개발용 확인
 
 ```sh
-uv run --no-project --python 3.12 --with imageio-ffmpeg==0.8.2 python -m unittest discover -s tests -v
+uv run --no-project --python 3.12 --with imageio-ffmpeg==0.8.2 --with av==16.1.0 --with opentimelineio==0.18.1 --with otio-fcp-adapter==1.0.0 python -m unittest discover -s tests -v
 ```
 
 테스트는 임시 영상으로 승인 순서, 가편 캐시, 복원, 무음 입력과 최종 파일 규격을 확인합니다. 음성 모델 다운로드는 테스트에 필요하지 않습니다.

@@ -4,6 +4,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
+from urllib.parse import unquote, urlparse
+
+import opentimelineio as otio
 from pathlib import Path
 
 import imageio_ffmpeg
@@ -23,10 +27,18 @@ class Flow(unittest.TestCase):
         self.plan = self.root / "edit.json"
         self.src = self.root / "원본 영상.mp4"
 
-    def make(self, audio=True):
-        args = [FF, "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30"]
+    def make(self, audio=True, fps="30", channels=1):
+        args = [
+            FF,
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            f"testsrc2=size=640x360:rate={fps}",
+        ]
         if audio:
-            args += ["-f", "lavfi", "-i", "sine=frequency=350"]
+            args += ["-f", "lavfi", "-i", "sine=frequency=350", "-ac", str(channels)]
         subprocess.run(args + ["-t", "3", "-c:v", "libx264", str(self.src)], check=True)
         self.cli("init", self.src)
         self.p = json.loads(self.plan.read_text())
@@ -63,6 +75,86 @@ class Flow(unittest.TestCase):
         self.assertIn(size, r.stderr)
         self.assertIn("Audio: aac", r.stderr)
         self.assertIn("Duration: 00:00:" + duration, r.stderr)
+
+    def test_premiere_handoff(self):
+        self.make(fps="30000/1001", channels=2)
+        self.p["cuts"].reverse()
+        self.p["captions"][0].update(text="안녕하세요", en="Hello!")
+        self.save()
+        _, v = self.cli("draft")
+        self.cli("premiere", "--rough", fail=True)
+        self.cli("approve", v)
+        self.cli("premiere", fail=True)
+        folder = Path(self.cli("premiere", "--rough")[0])
+        self.assertFalse((folder / "Media").exists())
+        self.assertEqual(
+            ET.parse(folder / "timeline.xml").findtext(".//pathurl"),
+            self.src.resolve().as_uri().replace("file:///", "file://localhost/"),
+        )
+        self.cli("export", fail=True)
+        preview, v = self.cli("review")
+        self.cli("premiere", fail=True)
+        self.cli("premiere", "--rough", fail=True)
+        self.cli("approve", v)
+        folder = Path(self.cli("premiere", "--copy-media")[0])
+        self.assertEqual(
+            (folder / "preview.mp4").read_bytes(), Path(preview).read_bytes()
+        )
+        self.assertEqual(
+            (folder / "Media" / self.src.name).read_bytes(), self.src.read_bytes()
+        )
+        xml = folder / "timeline.xml"
+        tree = ET.parse(xml)
+        self.assertEqual(tree.findtext("sequence/rate/ntsc"), "TRUE")
+        self.assertEqual(tree.findtext("sequence/duration"), "60")
+        self.assertEqual(
+            tree.findtext(".//video/format/samplecharacteristics/height"), "1920"
+        )
+        self.assertEqual(
+            Path(unquote(urlparse(tree.findtext(".//pathurl")).path)),
+            folder / "Media" / self.src.name,
+        )
+        clips = tree.findall(".//clipitem")
+        self.assertEqual(len(clips), 6)
+        for i, c in enumerate(clips):
+            self.assertEqual(
+                {n.text for n in c.findall("link/linkclipref")},
+                {k.get("id") for k in clips[i % 2 :: 2]},
+            )
+        timeline = otio.adapters.read_from_file(str(xml), adapter_name="fcp_xml")
+        self.assertEqual(len(timeline.tracks[0]), 2)
+        self.assertEqual(
+            [c.source_range.start_time.value for c in timeline.tracks[0]], [30, 0]
+        )
+        self.assertEqual(
+            [c.source_range.duration.value for c in timeline.tracks[0]], [30, 30]
+        )
+        for name, text in [
+            ("ko", "안녕하세요"),
+            ("en", "Hello!"),
+            ("ko-en", "안녕하세요\nHello!"),
+        ]:
+            self.assertEqual(
+                (folder / "Captions" / f"{name}.srt").read_text(encoding="utf-8-sig"),
+                f"1\n00:00:00,300 --> 00:00:01,600\n{text}\n\n",
+            )
+        self.assertIn("Skydive", (folder / "START-HERE.txt").read_text())
+        self.p["captions"][0]["en"] = "Changed"
+        self.save()
+        self.cli("premiere", fail=True)
+
+    def test_silent_premiere_without_captions(self):
+        self.make(False, fps="25")
+        self.p["captions"] = []
+        self.save()
+        _, v = self.cli("draft")
+        self.cli("approve", v)
+        folder = Path(self.cli("premiere", "--rough")[0])
+        self.assertFalse((folder / "Captions").exists())
+        tree = ET.parse(folder / "timeline.xml")
+        self.assertEqual(tree.findall(".//audio"), [])
+        self.assertEqual(tree.findtext("sequence/duration"), "50")
+        self.assertNotEqual(folder, Path(self.cli("premiere", "--rough")[0]))
 
     def test_english_and_bilingual(self):
         self.make()

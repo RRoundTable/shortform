@@ -22,4 +22,4 @@
 {"summary":"플랫폼별 자막 위치 저장","detail":"릴스와 쇼츠의 자막 위치를 별도로 저장하고 다음 편집에 재사용하고 싶습니다."}
 ```
 
-단계는 init, frame, draft, sample, review, export, transcribe, captions, srt, style, restore, status, approve, workflow 중 선택한다. 동일한 문제는 기존 제목을 사용한다. 반환된 이슈 링크 또는 대기 상태를 한 줄로 알려주고 편집을 계속한다. 등록은 편집 승인이 아니다.
+단계는 init, frame, draft, sample, review, export, premiere, transcribe, captions, srt, style, restore, status, approve, workflow 중 선택한다. 동일한 문제는 기존 제목을 사용한다. 반환된 이슈 링크 또는 대기 상태를 한 줄로 알려주고 편집을 계속한다. 등록은 편집 승인이 아니다.

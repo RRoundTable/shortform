@@ -36,6 +36,7 @@ STAGES = {
     "sample": "부분 미리보기",
     "review": "시사",
     "export": "내보내기",
+    "premiere": "Premiere 내보내기",
     "transcribe": "음성 인식",
     "captions": "자막",
     "srt": "SRT 가져오기",

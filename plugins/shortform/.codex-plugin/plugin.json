@@ -1,6 +1,6 @@
 {
   "name": "shortform",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "릴스와 쇼츠를 가편, 시사 두 단계로 검토하고 원본에서 내보냅니다.",
   "author": {
     "name": "RRoundTable"
@@ -12,7 +12,7 @@
     "category": "Creativity",
     "defaultPrompt": [
       "이 영상으로 30초 릴스 가편 만들어줘.",
-      "이전 숏폼 편집 이어서 하자.",
+      "승인한 가편을 Premiere Pro에서 편집할 수 있게 넘겨줘.",
       "이 자막 스타일을 다음에도 쓰게 저장해줘."
     ]
   }

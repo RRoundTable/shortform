@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["imageio-ffmpeg==0.8.2"]
+# dependencies = ["imageio-ffmpeg==0.8.2", "av==16.1.0"]
 # ///
 """Local single-source vertical editor. Run inside a dedicated project folder."""
 
@@ -389,6 +389,10 @@ def main():
     sub.add_parser("srt").add_argument("path")
     frame = sub.add_parser("frame")
     frame.add_argument("at", type=float)
+    handoff = sub.add_parser("premiere")
+    handoff.add_argument("--copy-media", action="store_true")
+    handoff.add_argument("--rough", action="store_true")
+    handoff.add_argument("--language", choices=["auto", "ko", "en"], default="auto")
     sample = sub.add_parser("sample")
     sample.add_argument("start", type=float)
     sample.add_argument("--length", type=float, default=5)
@@ -483,6 +487,19 @@ def main():
         else:
             require(s["cut"] == cut, "가편 승인이 필요합니다.")
             s["final"] = v
+    elif cmd == "premiere":
+        v = s["latest"]
+        approved = (v and v.startswith("draft-")) if args.rough else s["final"] == v
+        require(
+            v and approved and s["cut"] == cut and snapshot(v) == plan,
+            "현재 가편 승인이 필요합니다."
+            if args.rough
+            else "현재 시사본을 먼저 승인하세요.",
+        )
+        from premiere import package
+
+        print(package(s, plan, v, args.copy_media, args.language))
+        return
     elif cmd == "export":
         v = s["final"]
         require(
