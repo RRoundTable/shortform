@@ -62,6 +62,35 @@ class Flow(unittest.TestCase):
         self.assertIn("Audio: aac", r.stderr)
         self.assertIn("Duration: 00:00:" + duration, r.stderr)
 
+    def test_english_and_bilingual(self):
+        self.make()
+        source = self.root / "English subtitles.srt"
+        source.write_text(
+            "\ufeff1\r\n00:00:00,200 --> 00:00:01,200\r\nHello!\r\n\r\n2\r\n00:00:01,500 --> 00:00:02,000\r\nSecond line.\r\n",
+            encoding="utf-8",
+        )
+        self.p["cuts"].reverse()
+        self.save()
+        cues = json.loads("\n".join(self.cli("srt", source)))
+        self.assertEqual(
+            [(c["start"], c["end"], c["text"]) for c in cues],
+            [(0, 0.2, "Hello!"), (0.5, 1, "Second line."), (1.2, 2, "Hello!")],
+        )
+        self.p["captions"] = cues
+        self.save()
+        video, _ = self.cli("draft")
+        self.check_video(video, "540x960", "02.0")
+        cues[0].update(text="안녕!", en="Hello!")
+        self.save()
+        both, _ = self.cli("draft")
+        self.assertNotEqual(video, both)
+        self.check_video(both, "540x960", "02.0")
+        cues[0]["en"] = " "
+        self.save()
+        self.cli("draft", fail=True)
+        source.write_text("bad timecode")
+        self.cli("srt", source, fail=True)
+
     def test_approval_and_cache(self):
         self.make()
         self.cli("review", fail=True)

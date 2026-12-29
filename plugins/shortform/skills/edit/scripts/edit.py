@@ -126,13 +126,18 @@ def validate(plan, state):
     number(style["y"], 0.1, 0.9)
     for cap in plan["captions"]:
         require(
-            {"start", "end", "text"} <= set(cap) <= {"start", "end", "text", "y"},
+            {"start", "end", "text"} <= set(cap) <= {"start", "end", "text", "y", "en"},
             "자막 필드를 확인하세요.",
         )
         number(cap["start"], 0, total)
         number(cap["end"], cap["start"] + 0.00999, total + 0.001)
         number(cap.get("y", 0.69), 0.1, 0.9)
         require(isinstance(cap["text"], str) and cap["text"].strip(), "빈 자막입니다.")
+        if "en" in cap:
+            require(
+                isinstance(cap["en"], str) and cap["en"].strip(),
+                "영어 자막이 비어 있습니다.",
+            )
     return total
 
 
@@ -141,6 +146,11 @@ def clock(t):
     minutes, s = divmod(seconds, 60)
     h, m = divmod(minutes, 60)
     return f"{h}:{m:02}:{s:02}.{cs:02}"
+
+
+def escape_text(text):
+    plain = text.replace("\\", "＼").replace("{", "｛").replace("}", "｝")
+    return r"\N".join(plain.splitlines())
 
 
 def subtitles(caps, style):
@@ -159,8 +169,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     for cap in caps:
         y = round(cap.get("y", style["y"]) * 1920)
-        txt = cap["text"].replace("\\", "＼").replace("{", "｛").replace("}", "｝")
-        txt = r"\N".join(txt.splitlines())
+        txt = escape_text(cap["text"])
+        if "en" in cap:
+            size = round(style["size"] * 0.8)
+            txt += r"\N{\fs" + str(size) + "}" + escape_text(cap["en"])
         lines += f"Dialogue: 0,{clock(cap['start'])},{clock(cap['end'])},Default,,0,0,0,,{{\\pos(540,{y})}}{txt}\n"
     return lines
 
@@ -294,6 +306,48 @@ def snapshot(version):
     return plan
 
 
+def srt_captions(path, cuts):
+    """Map source SRT cues to the edited timeline without modifying the original."""
+
+    def seconds(t):
+        h, m, s, ms = map(int, re.split(r"[:,.]", t))
+        require(m < 60 and s < 60, "SRT 시간 형식 오류")
+        return h * 3600 + m * 60 + s + ms / 1000
+
+    raw = Path(path).read_text(encoding="utf-8-sig").strip()
+    cues = []
+    stamp = r"(\d{2,}:\d{2}:\d{2}[,.]\d{3})"
+    for block in re.split(r"\n[ \t]*\n+", raw):
+        lines = block.strip().splitlines()
+        if lines and lines[0].strip().isdigit():
+            lines.pop(0)
+        m = (
+            re.fullmatch(stamp + r"\s*-->\s*" + stamp, lines[0].strip())
+            if lines
+            else None
+        )
+        require(m and len(lines) > 1, "UTF-8 SRT의 타임코드와 본문을 확인하세요.")
+        start, end = map(seconds, m.groups())
+        require(end > start, "SRT 종료 시각은 시작 시각보다 늦어야 합니다.")
+        cues.append((start, end, "\n".join(lines[1:])))
+    caps = []
+    offset = 0
+    for c in cuts:
+        a, b = c["start"], c["end"]
+        for start, end, text in cues:
+            left, right = max(a, start), min(b, end)
+            if right - left >= 0.00999:
+                caps.append(
+                    dict(
+                        start=round(offset + left - a, 6),
+                        end=round(offset + right - a, 6),
+                        text=text,
+                    )
+                )
+        offset += b - a
+    print(json.dumps(caps, ensure_ascii=False, indent=2))
+
+
 def map_captions(plan, state):
     transcript = read("transcript.json")
     require(transcript["meta"]["stamp"] == state["stamp"], "전사문과 원본이 다릅니다.")
@@ -325,6 +379,7 @@ def main():
         sub.add_parser(name)
     for name in ["approve", "restore"]:
         sub.add_parser(name).add_argument("version")
+    sub.add_parser("srt").add_argument("path")
     frame = sub.add_parser("frame")
     frame.add_argument("at", type=float)
     sample = sub.add_parser("sample")
@@ -355,7 +410,12 @@ def main():
         write(STATE, s)
         return
     plan = read(PLAN)
+    if cmd in ("captions", "srt"):
+        # Existing cues may still refer to a longer, previous cut.
+        plan["captions"] = []
     total = validate(plan, s)
+    if cmd == "srt":
+        return srt_captions(args.path, plan["cuts"])
     cut = key(plan["cuts"])
     if cmd == "captions":
         return map_captions(plan, s)
