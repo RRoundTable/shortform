@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["imageio-ffmpeg==0.8.2", "av==16.1.0"]
+# dependencies = ["imageio-ffmpeg==0.8.2", "av==16.1.0", "pillow==13.0.0"]
 # ///
 """Local single-source vertical editor. Run inside a dedicated project folder."""
 
@@ -11,11 +11,12 @@ import math
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import uuid
-import sys
 from pathlib import Path
 
+import inspection
 import reports
 
 try:
@@ -378,11 +379,130 @@ def map_captions(plan, state):
     print(json.dumps(caps, ensure_ascii=False, indent=2))
 
 
+def check_path(version):
+    return Path("versions") / version / "inspection" / "report.json"
+
+
+def inspect_version(state, version, plan, previous=None, attempts=0, prior=None):
+    path = check_path(version)
+    preview = path.parent.parent / "preview.mp4"
+    info = inspection.prepare(FF, preview, plan, state, version.split("-")[0], previous)
+    info.update(version=version, previous=prior, fixes=attempts, assessment=None)
+    write(path, info)
+    return info
+
+
+def checked(version):
+    path = check_path(version)
+    require(path.is_file(), "inspect로 시안을 먼저 검토하세요.")
+    info = read(path)
+    require(
+        info["version"] == version
+        and info["preview_sha256"]
+        == inspection.digest(path.parent.parent / "preview.mp4"),
+        "검토 후 영상이 변경되었습니다. 시안을 다시 생성하세요.",
+    )
+    return info
+
+
+def self_review(cmd, args, s, plan):
+    v = s["latest"]
+    require(v and snapshot(v) == plan, "현재 편집안과 일치하는 시안을 먼저 만드세요.")
+    path = check_path(v)
+    if cmd == "inspect":
+        if not path.exists():
+            inspect_version(s, v, plan)
+        info = checked(v)
+        if args.at is not None:
+            return inspection.detail(FF, path.parent.parent / "preview.mp4", args.at)
+        print(
+            json.dumps(
+                dict(info, folder=str(path.parent.resolve())),
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return
+    require(args.version == v, "검토할 시안 버전이 바뀌었습니다.")
+    info = checked(v)
+    require(not info["assessment"], "이미 검토를 기록했습니다.")
+    require(
+        args.note.strip() and len(args.note) <= 1200, "간단한 검토 내용을 기록하세요."
+    )
+    if args.result == "fix":
+        require(
+            info["fixes"] < inspection.MAX_FIXES,
+            "자동 수정은 두 번까지입니다. 남은 문제는 attention으로 편집자에게 알리세요.",
+        )
+    if args.mode == "manual":
+        require(
+            args.result == "attention", "직접 보지 못했다면 편집자 확인이 필요합니다."
+        )
+    info["assessment"] = {
+        "mode": args.mode,
+        "result": args.result,
+        "note": args.note.strip(),
+    }
+    write(path, info)
+    print(args.result)
+
+
+def make_preview(cmd, plan, s, cut, auto_fix):
+    if cmd == "review":
+        require(s["cut"] == cut, "먼저 현재 가편을 승인하세요.")
+    version = cmd + "-" + key(plan)
+    folder = Path("versions") / version
+    preview = folder / "preview.mp4"
+    prior = s["latest"]
+    previous = None
+    attempts = 0
+    same = prior and prior.startswith(cmd + "-")
+    if same and check_path(prior).is_file():
+        last = checked(prior)
+        decision = last["assessment"] or {}
+        if prior == version:
+            require(not auto_fix, "변경된 편집안이 없습니다.")
+            print(preview.resolve())
+            print(version)
+            return
+        if decision.get("mode") in ("frames", "av"):
+            previous = snapshot(prior)
+        if decision.get("result") == "fix":
+            require(auto_fix, "자동 수정 시 --fix를 사용하세요.")
+        if auto_fix:
+            require(decision.get("result") == "fix", "수정 사유를 assess로 기록하세요.")
+            attempts = last["fixes"] + 1
+            require(attempts <= inspection.MAX_FIXES, "자동 수정 횟수를 초과했습니다.")
+    else:
+        require(not auto_fix, "이전 시안 검토가 필요합니다.")
+    if not preview.exists():
+        write(folder / "edit.json", plan)
+        render(s, plan, preview)
+    else:
+        require(snapshot(version) == plan, "저장된 시안이 변경되었습니다.")
+        print(preview.resolve())
+    inspect_version(s, version, plan, previous, attempts, prior if previous else None)
+    s.update(latest=version, final=None)
+    if cmd == "draft":
+        s["cut"] = None
+    print(version)
+
+
 def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("init").add_argument("source")
-    for name in ["draft", "review", "export", "status", "captions"]:
+    for name in ("draft", "review"):
+        sub.add_parser(name).add_argument("--fix", action="store_true")
+    sub.add_parser("inspect").add_argument("--at", type=float)
+    assess = sub.add_parser("assess")
+    assess.add_argument("version")
+    assess.add_argument("--mode", choices=["frames", "av", "manual"], required=True)
+    assess.add_argument(
+        "--result", choices=["ready", "fix", "attention"], required=True
+    )
+    assess.add_argument("--note", required=True)
+    for name in ["export", "status", "captions"]:
         sub.add_parser(name)
     for name in ["approve", "restore"]:
         sub.add_parser(name).add_argument("version")
@@ -402,6 +522,9 @@ def main():
         return init(args.source)
     s = read(STATE)
     if cmd == "status":
+        if s["latest"] and check_path(s["latest"]).exists():
+            info = read(check_path(s["latest"]))
+            s["inspection"] = {k: info[k] for k in ("assessment", "fixes", "warnings")}
         print(json.dumps(s, ensure_ascii=False, indent=2))
         for p in sorted(
             Path("versions").glob("*/preview.mp4"), key=lambda f: f.stat().st_mtime
@@ -425,6 +548,8 @@ def main():
         # Existing cues may still refer to a longer, previous cut.
         plan["captions"] = []
     total = validate(plan, s)
+    if cmd in ("inspect", "assess"):
+        return self_review(cmd, args, s, plan)
     if cmd == "srt":
         return srt_captions(args.path, plan["cuts"])
     cut = key(plan["cuts"])
@@ -454,33 +579,25 @@ def main():
     if cmd == "sample":
         number(args.length, 0.1, 30)
         number(args.start, 0, total - 0.05)
-        return render(
-            s,
-            plan,
-            Path("samples") / (key([plan, args.start, args.length]) + ".mp4"),
-            args.start,
-            min(total, args.start + args.length),
+        dest = Path("samples") / (key([plan, args.start, args.length]) + ".mp4")
+        length = min(total - args.start, args.length)
+        render(s, plan, dest, args.start, args.start + length)
+        inspection.sheets(
+            dest, dest.with_suffix(""), [t * length / 6 for t in range(6)]
         )
+        return
     if cmd in ("draft", "review"):
-        if cmd == "review":
-            require(s["cut"] == cut, "먼저 현재 가편을 승인하세요.")
-        version = cmd + "-" + key(plan)
-        folder = Path("versions") / version
-        preview = folder / "preview.mp4"
-        if not preview.exists():
-            write(folder / "edit.json", plan)
-            render(s, plan, preview)
-        else:
-            print(preview.resolve())
-        s.update(latest=version, final=None)
-        if cmd == "draft":
-            s["cut"] = None
-        print(version)
+        make_preview(cmd, plan, s, cut, args.fix)
     elif cmd == "approve":
         v = args.version
         require(
             v == s["latest"] and snapshot(v) == plan,
             "최신 시안과 편집안이 일치하지 않습니다.",
+        )
+        verdict = checked(v)["assessment"]
+        require(
+            verdict and verdict["result"] in ("ready", "attention"),
+            "먼저 시안을 직접 검토하고 assess로 결과를 기록하세요.",
         )
         if v.startswith("draft-"):
             s.update(cut=cut, final=None)
@@ -496,6 +613,8 @@ def main():
             if args.rough
             else "현재 시사본을 먼저 승인하세요.",
         )
+        if check_path(v).exists():
+            checked(v)
         from premiere import package
 
         print(package(s, plan, v, args.copy_media, args.language))
@@ -506,6 +625,8 @@ def main():
             v and v == s["latest"] and snapshot(v) == plan and s["cut"] == cut,
             "현재 시사본을 먼저 승인하세요.",
         )
+        if check_path(v).exists():
+            checked(v)
         dest = Path("exports") / (v + ".mp4")
         if dest.exists():
             print(dest.resolve())

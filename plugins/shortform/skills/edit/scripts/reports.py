@@ -35,6 +35,7 @@ STAGES = {
     "draft": "가편",
     "sample": "부분 미리보기",
     "review": "시사",
+    "inspect": "편집본 자체 검토",
     "export": "내보내기",
     "premiere": "Premiere 내보내기",
     "transcribe": "음성 인식",

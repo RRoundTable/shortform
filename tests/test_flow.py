@@ -5,12 +5,11 @@ import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-import opentimelineio as otio
-from pathlib import Path
-
 import imageio_ffmpeg
+import opentimelineio as otio
 
 FF = imageio_ffmpeg.get_ffmpeg_exe()
 SCRIPT = (
@@ -65,6 +64,26 @@ class Flow(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout.strip().splitlines()
 
+    def assess(self, version, result="ready", mode="frames", fail=False):
+        return self.cli(
+            "assess",
+            version,
+            "--mode",
+            mode,
+            "--result",
+            result,
+            "--note",
+            "테스트 검토 기록",
+            fail=fail,
+        )
+
+    def approve(self, version):
+        self.assess(version)
+        self.cli("approve", version)
+
+    def inspection(self):
+        return json.loads("\n".join(self.cli("inspect")))
+
     def check_video(self, path, size, duration):
         r = subprocess.run(
             [FF, "-hide_banner", "-i", path, "-f", "null", "-"],
@@ -76,6 +95,74 @@ class Flow(unittest.TestCase):
         self.assertIn("Audio: aac", r.stderr)
         self.assertIn("Duration: 00:00:" + duration, r.stderr)
 
+    def test_review_loop(self):
+        self.make()
+        self.p["captions"] = [
+            dict(start=0.4, end=0.8, text="첫 번째", en="First", y=0.90)
+        ]
+        self.save()
+        _, first = self.cli("draft")
+        self.cli("approve", first, fail=True)
+        info = self.inspection()
+        self.assertIsNone(info["assessment"])
+        self.assertEqual(info["windows"], [[0, 2]])
+        self.assertTrue(any("하단" in w for w in info["warnings"]))
+        self.assertIsNotNone(info["audio"]["peak_dbfs"])
+        self.assertTrue((Path(info["folder"]) / info["pages"][0]["image"]).exists())
+        times = info["pages"][0]["times"]
+        self.assertTrue(any(0.85 < t < 1 for t in times))
+        self.assertTrue(any(1 < t < 1.15 for t in times))
+        self.assertTrue(
+            all(Path(f).exists() for f in self.cli("inspect", "--at", ".65"))
+        )
+        self.assess(first, "fix")
+        self.cli("approve", first, fail=True)
+        self.p["captions"][0]["y"] = 0.72
+        self.save()
+        self.cli("draft", fail=True)
+        _, second = self.cli("draft", "--fix")
+        self.assess(first, fail=True)
+        info = self.inspection()
+        self.assertEqual(info["fixes"], 1)
+        self.assertEqual(info["windows"], [[0.15, 1.05]])
+        self.assertFalse(any("하단" in w for w in info["warnings"]))
+        self.assess(second, "fix")
+        self.p["captions"][0]["y"] = 0.68
+        self.save()
+        _, third = self.cli("draft", "--fix")
+        self.assertEqual(self.inspection()["fixes"], 2)
+        self.assess(third, "fix", fail=True)
+        self.assess(third, "attention")
+        self.cli("approve", third)
+        _, review = self.cli("review")
+        self.assertEqual(self.inspection()["windows"], [[0, 2]])
+        self.cli("approve", review, fail=True)
+        self.assess(review, "ready", "manual", fail=True)
+        self.assess(review, "attention", "manual")
+        self.cli("approve", review)
+        (self.root / "versions" / review / "preview.mp4").write_bytes(b"changed")
+        self.cli("export", fail=True)
+        self.cli("premiere", fail=True)
+
+    def test_transcript_and_overlap(self):
+        self.make()
+        stamp = json.loads((self.root / "status.json").read_text())["stamp"]
+        data = {
+            "meta": {"stamp": stamp},
+            "segments": [{"words": [{"start": 0.8, "end": 1.2}]}],
+        }
+        (self.root / "transcript.json").write_text(json.dumps(data))
+        self.p["captions"] = [
+            dict(start=0.05, end=0.35, text="A"),
+            dict(start=0.3, end=0.51, text="B"),
+        ]
+        self.save()
+        self.cli("draft")
+        info = self.inspection()
+        self.assertTrue(any("겹칩니다" in w for w in info["warnings"]))
+        self.assertTrue(any("단어 중간" in w for w in info["warnings"]))
+        self.assertTrue(any("싱크" in w for w in info["warnings"]))
+
     def test_premiere_handoff(self):
         self.make(fps="30000/1001", channels=2)
         self.p["cuts"].reverse()
@@ -83,7 +170,7 @@ class Flow(unittest.TestCase):
         self.save()
         _, v = self.cli("draft")
         self.cli("premiere", "--rough", fail=True)
-        self.cli("approve", v)
+        self.approve(v)
         self.cli("premiere", fail=True)
         folder = Path(self.cli("premiere", "--rough")[0])
         self.assertFalse((folder / "Media").exists())
@@ -95,7 +182,7 @@ class Flow(unittest.TestCase):
         preview, v = self.cli("review")
         self.cli("premiere", fail=True)
         self.cli("premiere", "--rough", fail=True)
-        self.cli("approve", v)
+        self.approve(v)
         folder = Path(self.cli("premiere", "--copy-media")[0])
         self.assertEqual(
             (folder / "preview.mp4").read_bytes(), Path(preview).read_bytes()
@@ -148,7 +235,7 @@ class Flow(unittest.TestCase):
         self.p["captions"] = []
         self.save()
         _, v = self.cli("draft")
-        self.cli("approve", v)
+        self.approve(v)
         folder = Path(self.cli("premiere", "--rough")[0])
         self.assertFalse((folder / "Captions").exists())
         tree = ET.parse(folder / "timeline.xml")
@@ -202,7 +289,7 @@ class Flow(unittest.TestCase):
         self.assertEqual(len(list((self.root / "cache").glob("*.mkv"))), 3)
         self.assertEqual(stamps, [p.stat().st_mtime_ns for p in clips])
         self.cli("approve", old, fail=True)
-        self.cli("approve", new)
+        self.approve(new)
         self.cli("export", fail=True)
         self.p["style"]["color"] = "FFAA00"
         self.save()
@@ -210,7 +297,7 @@ class Flow(unittest.TestCase):
         self.check_video(sample, "540x960", "01.0")
         _, review = self.cli("review")
         self.cli("export", fail=True)
-        self.cli("approve", review)
+        self.approve(review)
         out = self.cli("export")[0]
         self.check_video(out, "1080x1920", "02.0")
         self.p["captions"][0]["text"] = "수정"

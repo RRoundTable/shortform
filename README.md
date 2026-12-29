@@ -38,6 +38,17 @@ codex plugin add shortform@rroundtable-shortform
 
 가편과 시사는 540×960으로 만듭니다. 변경하지 않은 컷은 캐시에서 가져와 다시 인코딩하는 비용을 줄입니다. 시사본을 승인하면 원본에서 1080×1920, 30fps H.264/AAC MP4 한 편을 출력합니다. 업로드는 하지 않습니다. [검토 흐름도](docs/flow.html)는 내려받아 브라우저에서 볼 수 있습니다.
 
+## 편집본 자체 시사
+
+편집자에게 시안을 전달하기 전에 AI가 렌더링 결과를 검토합니다. 편집자의 승인 단계는 가편과 전체 시사 두 번입니다.
+
+- **가편**에서 모델은 첫 3초, 컷 전후, 자막이 표시되는 순간과 마지막 장면을 이미지로 확인합니다. 로컬 도구가 오디오 피크와 무음 구간을 측정하고, 단어별 전사문이 있으면 컷과 자막 타이밍도 대조합니다.
+- **수정본**은 달라진 구간과 앞뒤 0.25초를 중심으로 확인합니다. 스타일이나 전체 음량처럼 영향 범위가 넓으면 전체 구간을 다시 점검합니다.
+- **전체 시사**에서는 사용 환경이 지원하는 경우 모델이 편집본 전체를 영상과 소리로 확인합니다. 프레임만 검토했거나 영상 확인이 불가능했다면 그 범위를 명시합니다. 별도 유료 분석 API는 호출하지 않습니다.
+- 명백한 기술 오류는 AI가 단계별 최대 두 번 수정하고 결과를 다시 봅니다. 연출 제안과 남은 문제는 편집자에게 전달합니다. 최종 판단은 편집자가 합니다.
+
+로컬 스크립트는 미리보기에서 검토용 이미지와 측정값을 만들고 대화 중인 모델이 이를 살펴본 뒤 판정을 기록합니다. 판정이 없거나 수정 중이면 승인할 수 없습니다. 이미지·판정 기록은 각 시안의 `inspection/`에 저장되며 공개 이슈에 첨부하지 않습니다. [자체 시사 절차](plugins/shortform/skills/edit/inspection.md)
+
 ## Premiere Pro에서 마무리하기
 
 > “가편 확정. 프리미어로 넘겨줘.”
@@ -90,7 +101,7 @@ codex plugin add shortform@rroundtable-shortform
 ## 개발용 확인
 
 ```sh
-uv run --no-project --python 3.12 --with imageio-ffmpeg==0.8.2 --with av==16.1.0 --with opentimelineio==0.18.1 --with otio-fcp-adapter==1.0.0 python -m unittest discover -s tests -v
+uv run --no-project --python 3.12 --with imageio-ffmpeg==0.8.2 --with av==16.1.0 --with pillow==13.0.0 --with opentimelineio==0.18.1 --with otio-fcp-adapter==1.0.0 python -m unittest discover -s tests -v
 ```
 
 테스트는 임시 영상으로 승인 순서, 가편 캐시, 복원, 무음 입력과 최종 파일 규격을 확인합니다. 음성 모델 다운로드는 테스트에 필요하지 않습니다.
