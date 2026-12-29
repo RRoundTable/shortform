@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -42,6 +43,7 @@ class Flow(unittest.TestCase):
         r = subprocess.run(
             [sys.executable, SCRIPT, *args],
             cwd=self.root,
+            env={**os.environ, "HOME": str(self.root)},
             capture_output=True,
             text=True,
         )

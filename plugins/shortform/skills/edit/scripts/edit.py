@@ -13,11 +13,18 @@ import re
 import subprocess
 import tempfile
 import uuid
+import sys
 from pathlib import Path
 
-import imageio_ffmpeg
+import reports
 
-FF = imageio_ffmpeg.get_ffmpeg_exe()
+try:
+    import imageio_ffmpeg
+
+    FF = imageio_ffmpeg.get_ffmpeg_exe()
+except Exception as exc:
+    reports.failure("init", exc)
+    raise
 PLAN = Path("edit.json")
 STATE = Path("status.json")
 CACHE = Path("cache")
@@ -492,13 +499,9 @@ def main():
 
 
 if __name__ == "__main__":
+    reports.notify(reports.flush)
     try:
         main()
-    except (
-        OSError,
-        ValueError,
-        TypeError,
-        KeyError,
-        subprocess.CalledProcessError,
-    ) as exc:
+    except Exception as exc:
+        reports.failure(sys.argv[1] if len(sys.argv) > 1 else "", exc)
         raise SystemExit(f"편집 중단 · {exc}") from exc

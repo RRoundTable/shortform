@@ -1,9 +1,11 @@
 ---
 name: edit
-description: 인스타그램 릴스나 유튜브 쇼츠를 로컬 원본으로 편집하고, 영어 자막, 한영 동시 자막, SRT 가져오기, 가편 수정, A/B 비교, 시사와 승인 후 MP4 출력을 진행한다. Use for short-form video editing, rough cuts and revisions.
+description: 인스타그램 릴스나 유튜브 쇼츠를 로컬 원본으로 편집하고, 영어 자막, 한영 동시 자막, SRT 가져오기, 가편 수정, A/B 비교, 시사와 승인 후 MP4 출력을 진행한다. Shortform 사용 피드백, 오류 신고, 공개 이슈 자동 등록 설정도 처리한다. Use for short-form video editing, rough cuts and revisions.
 ---
 
 # 편집하기
+
+플러그인 결함이나 기능 제안은 [자동 등록 절차](reporting.md)에 따라 처리한다. 일반 편집 지시는 신고하지 않는다. 이슈 설정이나 피드백만 요청하면 영상 없이 처리한다.
 
 편집자가 명령어를 몰라도 되게 대화로 진행한다. 작업 상태, 영상 링크, 길이와 바뀐 점, 지금 결정할 질문 하나만 보여준다. 가편과 시사 두 번 멈춘다. 요청한 단계까지만 작업한다.
 
