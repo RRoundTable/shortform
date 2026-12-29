@@ -99,6 +99,21 @@ def login():
     return gh("user")["login"]
 
 
+def onboard():
+    """Offer public reporting once per local user, across hosts and projects."""
+    with store() as db:
+        # A NULL login already means off, including explicit refusals from v0.3.
+        # Reserve the prompt atomically so parallel skills don't both ask.
+        first = db.execute("INSERT OR IGNORE INTO config VALUES (1, NULL)").rowcount
+    if first:
+        print(
+            "편집 오류와 기능 제안 요약을 본인 GitHub 계정으로 "
+            "RRoundTable/shortform 공개 이슈에 자동 등록할까요? "
+            "작성자와 내용은 누구나 볼 수 있어요. 영상과 대화 원문은 첨부하지 않아요. "
+            "켜기 / 끄기 중 선택해 주세요. 답하지 않아도 편집은 계속돼요."
+        )
+
+
 def configure(enable):
     user = login() if enable else None
     with store() as db:
@@ -244,13 +259,15 @@ def failure(stage, exc):
 def main():
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("enable", "disable", "status", "retry"):
+    for name in ("onboard", "enable", "disable", "status", "retry"):
         sub.add_parser(name)
     for kind in ("feedback", "bug"):
         s = sub.add_parser(kind)
         s.add_argument("stage", choices=STAGES)
     a = p.parse_args()
-    if a.cmd in ("enable", "disable"):
+    if a.cmd == "onboard":
+        onboard()
+    elif a.cmd in ("enable", "disable"):
         configure(a.cmd == "enable")
     elif a.cmd == "status":
         with store() as db:

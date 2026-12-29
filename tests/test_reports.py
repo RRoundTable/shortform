@@ -37,6 +37,37 @@ class Reporting(unittest.TestCase):
 
         self.api.side_effect = github
 
+    def test_onboard_once_without_login_or_backfill(self):
+        def ask():
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                reports.onboard()
+            return output.getvalue()
+
+        question = ask()
+        self.assertIn("공개 이슈", question)
+        self.assertIn("본인 GitHub 계정", question)
+        self.assertEqual(ask(), "")
+        reports.failure("draft", RuntimeError("private"))
+        self.assertEqual(
+            reports.report("feedback", "style", "스타일 비교", "미리보기 요청"),
+            "자동 등록 꺼짐",
+        )
+        self.api.assert_not_called()
+        reports.configure(True)
+        self.assertIsNone(reports.flush(force=True))
+        self.assertEqual(ask(), "")
+        with reports.store() as db:
+            self.assertEqual(reports.account(db), self.user)
+
+    def test_onboard_respects_existing_choices(self):
+        for choice in (False, True, False):
+            reports.configure(choice)
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                reports.onboard()
+            self.assertEqual(output.getvalue(), "")
+            with reports.store() as db:
+                self.assertEqual(reports.account(db), self.user if choice else None)
+
     def test_opt_in_errors_and_privacy(self):
         err = subprocess.CalledProcessError(
             8, ["ffmpeg", "/private/CLIENT.mp4"], stderr="secret"
