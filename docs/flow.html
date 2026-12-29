@@ -1,0 +1,81 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>릴스·쇼츠 편집 플러그인</title><style>
+:root{
+  --ground:#EAEEEB;
+  --surface:#FBFCFA;
+  --surface-2:#F1F5F1;
+  --ink:#121D1B;
+  --ink-2:#3A4A46;
+  --muted:#63746F;
+  --soft:#84948F;
+  --line:#C4CFCA;
+  --line-strong:#98A8A2;
+  --accent:#0C6960;
+  --accent-soft:#D4E7E3;
+  --link:#1F4E79;
+  --block:#9A3922;
+  --block-soft:#F2DDD6;
+  --warn:#84610F;
+  --warn-soft:#EFE6CC;
+  --sans:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:"IBM Plex Mono","SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --ground:#0E1413;
+    --surface:#151D1B;
+    --surface-2:#1B2422;
+    --ink:#E1E9E6;
+    --ink-2:#B4C2BD;
+    --muted:#8A9995;
+    --soft:#71807B;
+    --line:#2B3734;
+    --line-strong:#44534F;
+    --accent:#4FBEAF;
+    --accent-soft:#123330;
+    --link:#7FA9CE;
+    --block:#DF8B71;
+    --block-soft:#38201A;
+    --warn:#CFA442;
+    --warn-soft:#33290F;
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0E1413;
+  --surface:#151D1B;
+  --surface-2:#1B2422;
+  --ink:#E1E9E6;
+  --ink-2:#B4C2BD;
+  --muted:#8A9995;
+  --soft:#71807B;
+  --line:#2B3734;
+  --line-strong:#44534F;
+  --accent:#4FBEAF;
+  --accent-soft:#123330;
+  --link:#7FA9CE;
+  --block:#DF8B71;
+  --block-soft:#38201A;
+  --warn:#CFA442;
+  --warn-soft:#33290F;
+}
+
+
+*{box-sizing:border-box}body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.5 var(--sans);word-break:keep-all;letter-spacing:-.02em}
+main{max-width:800px;margin:28px auto;padding:0 20px}figure{margin:0}
+h1{font-size:24px;letter-spacing:-.045em;margin:0 0 6px}p{margin:0}
+.intro{color:var(--ink-2);margin-bottom:18px}
+.lane{margin-right:112px}.end{border-radius:10px;background:var(--surface-2);border:1px solid var(--line);padding:11px 16px;text-align:center;font-weight:600}
+.end b{color:var(--accent);margin-right:12px}.down{height:38px;display:flex;align-items:center;justify-content:center;position:relative;color:var(--accent);font-size:12px;font-weight:700}
+.down:before{content:"";height:100%;width:1.5px;background:currentColor}.down:after{content:"";position:absolute;bottom:0;border:5px solid transparent;border-top:7px solid currentColor;border-bottom:0}.down span{position:absolute;left:calc(50% + 10px)}
+.stage{position:relative}.panel{background:var(--surface);border-radius:12px;border:1px solid var(--line);overflow:hidden}
+.row{display:grid;grid-template-columns:92px 1fr;align-items:center;padding:12px 16px;gap:12px}.row strong{font-size:17px;letter-spacing:-.03em}.tag{font-weight:650;font-size:13px;color:var(--ink-2)}.tag i{font:600 13px var(--mono);margin-right:7px}
+.review{background:var(--accent-soft);color:var(--accent);font-weight:600}.review .tag{color:inherit}.note{font-size:13px;color:var(--ink-2);font-weight:400;margin-top:3px}
+.loop{position:absolute;left:100%;width:96px;top:50%;transform:translateY(-50%);color:var(--block);font-weight:600;font-size:12px}figure svg{min-width:calc(var(--vb) * 1px)}.loop svg{width:96px;height:80px;display:block}.loop span{position:absolute;left:12px;top:22px}
+figcaption{margin-top:16px;color:var(--ink-2);font-size:14px;border-top:1px solid var(--line);padding-top:12px}
+@media(max-width:580px){main{padding:0 10px;margin:16px auto}.lane{margin-right:60px}.row{display:block;padding:10px 12px;font-size:14px}.row strong{font-size:15px}.tag{display:block;margin-bottom:3px;font-size:12px}.loop{width:60px}.loop svg{transform:scaleX(.625);transform-origin:left}.loop span{left:10px;width:34px;top:13px}.end b{display:block;margin:0}.end{font-size:14px;padding:8px}h1{font-size:21px}.intro{font-size:14px}}
+</style></head><body><main><h1>릴스·쇼츠 편집 플러그인</h1>
+<p class="intro">가편에서 컷을 확정하고, 시사본에서 자막과 소리를 확인합니다.</p>
+<figure style="--vb:96"><div class="lane"><div class="end"><b>시작</b>원본을 넣고 원하는 길이와 방향을 한 문장으로 전달</div><div class="down"></div><div class="stage"><div class="loop"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 80" preserveAspectRatio="none" role="img" aria-labelledby="t2 d2"><title id="t2">가편본 수정 요청</title><desc id="d2">요청을 반영한 새 버전을 같은 단계에서 다시 검토합니다.</desc><path d="M 0 72 H 76 A 12 12 0 0 0 88 60 V 20 A 12 12 0 0 0 76 8 H 8" fill="none" stroke="var(--block)" stroke-width="1.6"/><path d="M 0 8 L 10 3 L 10 13 Z" fill="var(--block)"/></svg><span>수정<br>재검토</span></div>
+ <div class="panel"><div class="row"><span class="tag"><i>01</i>가편</span><div><strong>가벼운 세로 미리보기</strong> · 컷과 임시 자막만 적용</div></div>
+ <div class="row review"><span class="tag">편집자 검토</span><div>첫 3초와 전체 호흡이 괜찮나요?<div class="note">“첫 장면만 바꿔서 두 버전으로 보여줘.”</div></div></div></div></div><div class="down"><span>컷 확정</span></div><div class="stage"><div class="loop"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 80" preserveAspectRatio="none" role="img" aria-labelledby="t4 d4"><title id="t4">최종 시사본 수정 요청</title><desc id="d4">요청을 반영한 새 버전을 같은 단계에서 다시 검토합니다.</desc><path d="M 0 72 H 76 A 12 12 0 0 0 88 60 V 20 A 12 12 0 0 0 76 8 H 8" fill="none" stroke="var(--block)" stroke-width="1.6"/><path d="M 0 8 L 10 3 L 10 13 Z" fill="var(--block)"/></svg><span>수정<br>재검토</span></div>
+ <div class="panel"><div class="row"><span class="tag"><i>02</i>시사</span><div><strong>전체 시사본</strong> · 저장한 자막 스타일과 사운드 적용</div></div>
+ <div class="row review"><span class="tag">편집자 검토</span><div>릴스와 쇼츠에서 자막이 잘 보이고 대사가 잘 들리나요?<div class="note">“00:12 자막이 버튼에 가려져. 그 부분만 올려줘.”</div></div></div></div></div><div class="down"><span>최종 승인</span></div><div class="end"><b>내보내기</b>릴스·쇼츠 공용 MP4 한 편 · 1080 × 1920</div></div><figcaption><b>새 스타일을 시험할 때만</b> 대표 구간 5초로 자막과 효과를 먼저 비교합니다.</figcaption></figure></main></body></html>

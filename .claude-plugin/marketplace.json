@@ -1,0 +1,14 @@
+{
+  "name": "rroundtable-shortform",
+  "owner": {
+    "name": "RRoundTable"
+  },
+  "plugins": [
+    {
+      "name": "shortform",
+      "source": "./plugins/shortform",
+      "description": "릴스와 쇼츠를 가편, 시사 두 단계로 검토하고 원본에서 내보냅니다."
+    }
+  ],
+  "description": "릴스와 쇼츠를 가편, 시사 두 단계로 검토하고 원본에서 내보냅니다."
+}

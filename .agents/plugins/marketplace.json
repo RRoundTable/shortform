@@ -1,0 +1,20 @@
+{
+  "name": "rroundtable-shortform",
+  "interface": {
+    "displayName": "RRoundTable Shortform"
+  },
+  "plugins": [
+    {
+      "name": "shortform",
+      "source": {
+        "source": "local",
+        "path": "./plugins/shortform"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Creativity"
+    }
+  ]
+}

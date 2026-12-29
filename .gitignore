@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+.ruff_cache/
+.DS_Store
+*.mp4
+*.mov
+*.mkv
+.shortform/
+status.json
+edit.json
+transcript.json
+cache/
+samples/
+exports/
+versions/
+*.wav
+*.aiff
